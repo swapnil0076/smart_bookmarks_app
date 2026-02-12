@@ -9,11 +9,19 @@ declare global {
 
 export function createClient() {
     if (typeof window === 'undefined') {
-        return createSupabaseClient(supabaseUrl, supabaseAnonKey)
+        return createSupabaseClient(supabaseUrl, supabaseAnonKey, {
+            auth: {
+                flowType: 'pkce',
+            },
+        })
     }
 
     if (!globalThis.__supabaseClient) {
-        globalThis.__supabaseClient = createSupabaseClient(supabaseUrl, supabaseAnonKey)
+        globalThis.__supabaseClient = createSupabaseClient(supabaseUrl, supabaseAnonKey, {
+            auth: {
+                flowType: 'pkce',
+            },
+        })
     }
 
     return globalThis.__supabaseClient
