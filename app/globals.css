@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+:root {
+    --app-fg: #2e1065;
+}
+
+body {
+    min-height: 100vh;
+    color: var(--app-fg);
+}
+
+.app-theme-bg {
+    background-color: #f5f3ff;
+    background-image:
+        radial-gradient(circle at 15% 15%, rgba(196, 181, 253, 0.45), transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(221, 214, 254, 0.55), transparent 42%),
+        linear-gradient(145deg, #ffffff 0%, #f5f3ff 58%, #ede9fe 100%);
+}
+
+.font-editor {
+    font-family: var(--font-jetbrains-mono), "JetBrains Mono", "Fira Code", "Cascadia Code", "Consolas", monospace;
+}
