@@ -22,6 +22,8 @@ export default function Home() {
     useEffect(() => {
         if (!user) return
 
+        let isActive = true
+
         const loadBookmarks = async () => {
             const { data } = await supabase
                 .from('bookmarks')
@@ -29,31 +31,27 @@ export default function Home() {
                 .eq('user_id', user.id)
                 .order('created_at', { ascending: false })
 
-            if (data) setBookmarks(data)
+            if (data && isActive) setBookmarks(data)
         }
         void loadBookmarks()
 
         const channel = supabase
-            .channel('bookmarks-changes')
+            .channel(`bookmarks-changes-${user.id}`)
             .on(
                 'postgres_changes',
                 {
                     event: '*',
                     schema: 'public',
                     table: 'bookmarks',
-                    filter: `user_id=eq.${user.id}`,
                 },
-                (payload) => {
-                    if (payload.eventType === 'INSERT') {
-                        setBookmarks((prev) => [payload.new as Bookmark, ...prev])
-                    } else if (payload.eventType === 'DELETE') {
-                        setBookmarks((prev) => prev.filter((b) => b.id !== payload.old.id))
-                    }
+                () => {
+                    void loadBookmarks()
                 }
             )
             .subscribe()
 
         return () => {
+            isActive = false
             supabase.removeChannel(channel)
         }
     }, [supabase, user])
@@ -63,15 +61,23 @@ export default function Home() {
         if (!title || !url || !user) return
 
         setIsSubmitting(true)
-        const { error } = await supabase.from('bookmarks').insert([
-            {
-                user_id: user.id,
-                title,
-                url: url.startsWith('http') ? url : `https://${url}`,
-            },
-        ])
+        const normalizedUrl = url.startsWith('http') ? url : `https://${url}`
+        const { data, error } = await supabase
+            .from('bookmarks')
+            .insert([
+                {
+                    user_id: user.id,
+                    title,
+                    url: normalizedUrl,
+                },
+            ])
+            .select('*')
+            .single()
 
         if (!error) {
+            if (data) {
+                setBookmarks((prev) => [data as Bookmark, ...prev.filter((bookmark) => bookmark.id !== data.id)])
+            }
             setTitle('')
             setUrl('')
         }
@@ -79,7 +85,10 @@ export default function Home() {
     }
 
     const deleteBookmark = async (id: string) => {
-        await supabase.from('bookmarks').delete().eq('id', id)
+        const { error } = await supabase.from('bookmarks').delete().eq('id', id)
+        if (!error) {
+            setBookmarks((prev) => prev.filter((bookmark) => bookmark.id !== id))
+        }
     }
 
     return (

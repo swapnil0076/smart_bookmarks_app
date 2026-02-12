@@ -1,34 +1,55 @@
 'use client'
 
 import { createClient } from '@/lib/supabase'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 
 export default function AuthCallbackClient() {
     const router = useRouter()
-    const searchParams = useSearchParams()
     const supabase = useMemo(() => createClient(), [])
     const [errorMessage, setErrorMessage] = useState<string | null>(null)
-    const code = searchParams.get('code')
 
     useEffect(() => {
-        if (!code) {
-            return
-        }
+        let isActive = true
 
-        const completeLogin = async () => {
-            const { error } = await supabase.auth.exchangeCodeForSession(code)
+        const waitForSession = async () => {
+            // In PKCE flow, Supabase can auto-process the callback URL and set session.
+            for (let attempt = 0; attempt < 20; attempt++) {
+                const {
+                    data: { session },
+                } = await supabase.auth.getSession()
 
-            if (error) {
-                setErrorMessage(error.message)
-                return
+                if (!isActive) return
+                if (session) {
+                    router.replace('/')
+                    return
+                }
+
+                await new Promise((resolve) => setTimeout(resolve, 150))
             }
 
-            router.replace('/')
+            if (isActive) {
+                setErrorMessage(
+                    'Login session was not created. Try logging in again from Home.'
+                )
+            }
         }
 
-        void completeLogin()
-    }, [code, router, supabase])
+        const {
+            data: { subscription },
+        } = supabase.auth.onAuthStateChange((_event, session) => {
+            if (session) {
+                router.replace('/')
+            }
+        })
+
+        void waitForSession()
+
+        return () => {
+            isActive = false
+            subscription.unsubscribe()
+        }
+    }, [router, supabase])
 
     return (
         <div className="app-theme-bg flex min-h-screen items-center justify-center px-4">
@@ -47,17 +68,7 @@ export default function AuthCallbackClient() {
                 ) : (
                     <>
                         <h1 className="font-editor text-xl font-semibold text-violet-900">Completing Login</h1>
-                        <p className="mt-3 text-sm text-violet-900/80">
-                            {code ? 'Please wait...' : 'Missing OAuth code. Please try login again.'}
-                        </p>
-                        {!code ? (
-                            <button
-                                onClick={() => router.replace('/')}
-                                className="mt-5 rounded-lg bg-violet-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-violet-800"
-                            >
-                                Back to Home
-                            </button>
-                        ) : null}
+                        <p className="mt-3 text-sm text-violet-900/80">Please wait...</p>
                     </>
                 )}
             </div>
